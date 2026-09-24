@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61.0.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "btqviewer"
+version = "0.1"
+description = "Tool for viewing the tags from the bee track project"
+readme = "README.md"  # Recommended: Add a README.md file to your project root
+authors = [
+    {name = "Mike Smith", email = "m.t.smith@sheffield.ac.uk"}
+]
+keywords = ["bumblebees", "ecology", "tracking", "retroreflectors"]
+classifiers = []
+dependencies = [
+    "numpy",
+    "flask",
+    "flask_cors",
+    "simplejpeg",
+]
+
+[project.urls]
+Homepage = "https://github.com/SheffieldMLtracking/btqviewer.git"
+Download = "https://github.com/SheffieldMLtracking/btqviewer.git"
+
+[tool.setuptools]
+packages = ["btqviewer"]
+script-files = ["bin/btqviewer", "bin/btcopy"]
+include-package-data = true
+
+

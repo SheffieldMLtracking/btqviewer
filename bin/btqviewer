@@ -24,9 +24,10 @@ import logging
 log = logging.getLogger('werkzeug')
 log.setLevel(logging.ERROR)
 from threading import Timer
-
+from importlib_resources import files
 
 maxsize = None
+
 
 
 
@@ -46,7 +47,11 @@ args = parser.parse_args()
 pathtoimgsdir = Path(args.imgpath).resolve()
 print("Given path: %s" % pathtoimgsdir)
 #print(list(pathtoimgsdir.glob('*')))
-examplenpfilepath = next(pathtoimgsdir.rglob('*.np'))
+try:
+    examplenpfilepath = next(pathtoimgsdir.rglob('*.np'))
+except:
+    print("Error finding datafiles, are you sure %s is the correct path?" % pathtoimgsdir)
+    sys.exit(1)
 print("Example file: %s" % examplenpfilepath)
 pathtoimgsdir = Path(*examplenpfilepath.parts[:-5]).as_posix() #TODO Convert rest of doc to using pathlib
 print("Using %s as path to foldering containing all sessions." % pathtoimgsdir)
@@ -66,9 +71,9 @@ if not args.nobrowser:
     #help from https://stackoverflow.com/questions/69239280/run-a-webbrowser-and-continue-script-without-close-the-browser
     #the problem is, if this is call opens the browser (rather than just opens a tab) it seems to hang for a few seconds.
     def open_browser():
-        webbrowser.open("file://" + os.path.realpath('index.html'),new=2)    
+        webbrowser.open("file://" + files('btqviewer').joinpath('page/index.html').as_posix(),new=2)
+        #webbrowser.open("file://" + os.path.realpath('index.html'),new=2)    
     Timer(1, open_browser).start()    
-    print("BACK")
 if 'port' in args:
     port = args.port
 else:
@@ -104,23 +109,23 @@ def hello_world():
 
 @app.route('/getsessions')
 def getsessions():
-    subfolders = [ f.name for f in os.scandir(pathtoimgsdir) if f.is_dir() ]
+    subfolders = sorted([ f.name for f in os.scandir(pathtoimgsdir) if f.is_dir() ])
     return json.dumps(subfolders)
     
 @app.route('/getsets/<string:session>')
 def getsets(session):
-    subfolders = [ f.name for f in os.scandir(pathtoimgsdir+'/'+session) if f.is_dir() ]
+    subfolders = sorted([ f.name for f in os.scandir(pathtoimgsdir+'/'+session) if f.is_dir() ])
     return json.dumps(subfolders)
 
 
 @app.route('/getboxes/<string:session>/<string:photo_set>')
 def getboxes(session,photo_set):
-    subfolders = [ f.name for f in os.scandir(pathtoimgsdir+'/'+session+'/'+photo_set) if f.is_dir() ]
+    subfolders = sorted([ f.name for f in os.scandir(pathtoimgsdir+'/'+session+'/'+photo_set) if f.is_dir() ])
     return json.dumps(subfolders)
 
 @app.route('/getcams/<string:session>/<string:photo_set>/<string:box>')
 def getcams(session,photo_set,box):
-    subfolders = [ f.name for f in os.scandir(pathtoimgsdir+'/'+session+'/'+photo_set+'/'+box) if f.is_dir() ]
+    subfolders = sorted([ f.name for f in os.scandir(pathtoimgsdir+'/'+session+'/'+photo_set+'/'+box) if f.is_dir() ])
     return json.dumps(subfolders)
 
 def converttodt(st):
@@ -147,8 +152,6 @@ def getindexoftime(session,photo_set,box,camid,time_string):
 @app.route('/savepos/<string:session>/<string:photo_set>/<string:box>/<string:camid>/<int:number>/<int:x>/<int:y>/<int:confidence>/<string:label>')
 def savepos(session,photo_set,box,camid,number,x,y,confidence,label):
     pathtodata, fn = getdatafilename(session,photo_set,box,camid,number,"btviewer")
-
-    from pathlib import Path
     
     try:
         data = json.load(open(fn,'r'))
@@ -167,50 +170,84 @@ def savepos(session,photo_set,box,camid,number,x,y,confidence,label):
     
 @app.route('/deleteallpos/<string:session>/<string:photo_set>/<string:box>/<string:camid>/<int:number>')
 def deleteallpos(session,photo_set,box,camid,number):
-    pathtodata, fn = getdatafilename(session,photo_set,box,camid,number,"btviewer")
-
-    from pathlib import Path
+    #try:
+    #    data = json.load(open(fn,'r'))
+    #except FileNotFoundError:
+    #
+    #    Path(pathtodata).mkdir(parents=True, exist_ok=True) #makes the path, helps if it doesn't exist.
+    #except json.decoder.JSONDecodeError:
+    #    pass
     
-    try:
-        data = json.load(open(fn,'r'))
-    except FileNotFoundError:
-
+    
+    for datatype_to_delete in ['btviewer','btretrodetect_inference']:
+        pathtodata, fn = getdatafilename(session,photo_set,box,camid,number,datatype_to_delete)
         Path(pathtodata).mkdir(parents=True, exist_ok=True) #makes the path, helps if it doesn't exist.
-    except json.decoder.JSONDecodeError:
-        pass
-    json.dump([],open(fn,'w'))
+        json.dump([],open(fn,'w'))
     return ""       
 
 #http://127.0.0.1:5000/loadpos/13JuneCalTest/cal1/12/02G14695547/0
 @app.route('/loadpos/<string:session>/<string:photo_set>/<string:box>/<string:camid>/<int:number>')
 def loadpos(session,photo_set,box,camid,number):
     alldata = []
-    source_types = ['testsource','btviewer','btretrodetect','btretrodetect_combined','btalignment','btinference','btcolour','btretrodetect_combined_merged']
+    source_types = ['testsource','btviewer','btretrodetect','btretrodetect_combined','btalignment','btinference','btcolour','btretrodetect_combined_merged','btretrodetect_inference']
     source_types = source_types + [st+'_copy' for st in source_types] #can now have copies!
     for source in source_types:
         _, fn = getdatafilename(session,photo_set,box,camid,number,source)
         try:
             data = json.load(open(fn,'r'))
-        except FileNotFoundError:
-            #print("File not found!")
+            print("Loading %s (%s)" % (source,fn))
+        except FileNotFoundError:           
             data = []  
         except json.decoder.JSONDecodeError:
             print("WARNING: Failed to decode json file")
             data = []
-        
         alldata.extend(data)
         
     return json.dumps(alldata)
 
 
+@app.route('/endmarker/<string:session>/<string:photo_set>/<string:box>/<string:camid>/<int:number>')
+def endmarker(session,photo_set,box,camid,number):    
+    savepos(session,photo_set,box,camid,number,-100,-100,-100,"end")
+    return ""
+
+
+#http://127.0.0.1:5000/loadpos/13JuneCalTest/cal1/12/02G14695547/0
+@app.route('/savebestpos/<string:session>/<string:photo_set>/<string:box>/<string:camid>/<int:number>/<int:x>/<int:y>')
+def savebestpos(session,photo_set,box,camid,number,x,y):
+    alldata = []
+    source_types = ['btretrodetect']
+    source_types = source_types + [st+'_copy' for st in source_types] #can now have copies!
+    
+    bestscore = 0
+    chosen = None
+    for source in source_types:
+        _, fn = getdatafilename(session,photo_set,box,camid,number,source)
+        try:
+            data = json.load(open(fn,'r'))
+            print("Loading %s (%s)" % (source,fn))
+        except FileNotFoundError:           
+            data = []  
+        except json.decoder.JSONDecodeError:
+            print("WARNING: Failed to decode json file")
+            data = []
+        for d in data:
+            dist = np.sqrt((d['x']-x)**2 + (d['y']-y)**2)
+            confdist = d['confidence']-dist/600 #a mixture of confidence and distance!
+            if confdist>bestscore:
+                bestscore = confdist #d['confidence']
+                chosen = d
+    savepos(session,photo_set,box,camid,number,chosen['x'],chosen['y'],chosen['confidence'],"none")          
+    return ""
+
 @app.route('/getimage/<string:session>/<string:photo_set>/<string:box>/<string:camid>/<int:number>/<int:x1>/<int:y1>/<int:x2>/<int:y2>')
 def getimage(session,photo_set,box,camid,number,x1,y1,x2,y2):
     fn = getimgfilename(session,photo_set,box,camid,number)
-
+    highlightshade = 2
+    highlightedge = 5
     try:
         rawdata = np.load(fn,allow_pickle=True)   
     except FileNotFoundError:
-        #print("Not found %s" % fn)
         return jsonify({})
     n = rawdata['index']
     img = rawdata['img']
@@ -239,12 +276,12 @@ def getimage(session,photo_set,box,camid,number,x1,y1,x2,y2):
                 try:
                     img[y-patchhalfwidth:y+patchhalfwidth,x-patchhalfwidth:x+patchhalfwidth] = imgpatch['raw_patch']
                     if args.highlight: 
-                        img[y-patchhalfwidth:y+patchhalfwidth,x-patchhalfwidth:x+patchhalfwidth]+=5
-                        img[y-patchhalfwidth,x-patchhalfwidth:x+patchhalfwidth]+=50
-                        img[y+patchhalfwidth,x-patchhalfwidth:x+patchhalfwidth]+=50
-                        img[y-patchhalfwidth:y+patchhalfwidth,x-patchhalfwidth]+=50
-                        img[y-patchhalfwidth:y+patchhalfwidth,x+patchhalfwidth]+=50
-                        img[y-patchhalfwidth:y+patchhalfwidth,x-patchhalfwidth:x+patchhalfwidth] += 5 #brighten just to show where it was.    
+                        img[y-patchhalfwidth:y+patchhalfwidth,x-patchhalfwidth:x+patchhalfwidth]+=highlightshade
+                        img[y-patchhalfwidth,x-patchhalfwidth+1:x+patchhalfwidth]+=highlightedge
+                        img[y+patchhalfwidth,x-patchhalfwidth+1:x+patchhalfwidth+1]+=highlightedge
+                        img[y-patchhalfwidth:y+patchhalfwidth+1,x-patchhalfwidth]+=highlightedge
+                        img[y-patchhalfwidth:y+patchhalfwidth,x+patchhalfwidth]+=highlightedge
+                        #img[y-patchhalfwidth:y+patchhalfwidth,x-patchhalfwidth:x+patchhalfwidth] += highlightshade #brighten just to show where it was.    
                 except:
                     print("Patch on edge of image, not sure how to deal with this, so ignoring the patch!")
                     

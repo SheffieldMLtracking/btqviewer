@@ -1,9 +1,10 @@
 function convertJSONtoImageURL(data,drawcrosshairs) {
-    if (data === null) {alert("Failed");}
+    if (data === null) {console.log("Failed");}
     img = data['photo'];
-    if (img === null) {alert("Image NULL");}
+    if (img === null) {console.log("Image NULL");}
     fn = data['filename'];
     $('span#filename').text(fn);
+
     height = img.length
     width = img[0].length
     var canvas=document.createElement("canvas");
@@ -203,7 +204,6 @@ refreshimages();})
 
 
 $(document).keypress(function(e) {
-
   if(e.which == 120) { //'x'
 
     //url = "http://127.0.0.1:"+$('input#port').val()+"/deletelm/"+cam+'/'+internalcam+'/'+image+'/'+Math.round(x)+"/"+Math.round(y);
@@ -216,6 +216,9 @@ $(document).keypress(function(e) {
   if(e.which == 76) {$('button#last10').trigger('click');} //'L' (shift-L)
   if(e.which == 114) {$('button#reset').trigger('click');}  //'r'
   if(e.which == 116) {showtimes=!showtimes;}  //'t'
+  if(e.which == 98) {savebest();} //'b'
+  if(e.which == 101) {endmarker();} //'e'  
+  
 
   if(e.which == 100) { //'d'
         photo_set = $('select#photo_set').val();
@@ -230,7 +233,30 @@ $(document).keypress(function(e) {
   }
 });
 
+function savebest() { 
+    console.log("SAVE BEST...");
+    photo_set = $('select#photo_set').val();
+    session = $('select#session').val();
+    box = $('select#box').val();
+    cam = $('select#camid').val();
+    sess_set_box_cam_string = session+'/'+photo_set+'/'+box+'/'+cam;
+    url = "http://127.0.0.1:"+$('input#port').val()+"/savebestpos/"+sess_set_box_cam_string+'/'+image+"/"+Math.round(chosenloc[0])+"/"+Math.round(chosenloc[1]);
+    console.log(url);    
+    $.getJSON(url, function(data){}); 
+    setTimeout(refreshimages, 100)
+}
 
+function endmarker() { 
+    photo_set = $('select#photo_set').val();
+    session = $('select#session').val();
+    box = $('select#box').val();
+    cam = $('select#camid').val();
+    sess_set_box_cam_string = session+'/'+photo_set+'/'+box+'/'+cam;
+    url = "http://127.0.0.1:"+$('input#port').val()+"/endmarker/"+sess_set_box_cam_string+'/'+image;
+    console.log(url);    
+    $.getJSON(url, function(data){}); 
+    setTimeout(refreshimages, 100)
+}
 
 function drawpixel(imdata,x,y,width,height) {
     pos = 4*(x+y*width)
@@ -372,12 +398,19 @@ function drawDots() {
     
     position = positions[i]
     context.beginPath();
+    
+    if (position['label']=='end') {
+        context.font = "250px Arial";
+        context.fillStyle = "Yellow";    
+        context.fillText('END',50,250);
+        context.stroke(); 
+    }
     pos = []
 
     pos['x'] = 1024*(position['x']-x1)/(x2-x1);
     pos['y'] = 768*(position['y']-y1)/(y2-y1);
     
-
+    console.log(position['source']);
     //console.log(positions);
     if (position['source']=='btalignment') {
         context.moveTo(2+pos['x']-5,1+pos['y']);
@@ -395,24 +428,54 @@ function drawDots() {
         //context.fillText(position['meta']+position['label'], pos['x'],1+pos['y'])
         context.stroke(); 
     }
+    if (position['source']=='btretrodetect_inference') 
+    {
+        context.strokeStyle = '#ffff00';    
+        context.moveTo(2+pos['x'],1+pos['y']-20);
+        context.lineTo(2+pos['x']-20,1+pos['y']);
+        context.lineTo(2+pos['x'],1+pos['y']+20);        
+        context.lineTo(2+pos['x']+20,1+pos['y']);
+        context.lineTo(2+pos['x'],1+pos['y']-20);                        
+            
+        //context.arc(2+pos['x'],1+pos['y'], 10, 0, Math.PI, false);
+        //context.strokeStyle = '#ffff00';
+        //context.stroke(); 
+        //context.arc(2+pos['x'],1+pos['y'], 30, 0, Math.PI, false);
+        //context.strokeStyle = '#ffff00';
+        
+        context.font = "20px Arial";
+        context.fillStyle = "#99ff00";    
+        context.fillText('in('+position['confidence'].toFixed(2)+')', pos['x'],21+pos['y'])
+        context.stroke();         
+    }    
     if (position['source']=='btretrodetect') 
     {
-        rad = 25;
-        if (position['label']=='') {rad = 3;}
-        context.arc(2+pos['x'],1+pos['y'], rad, 0, 2 * Math.PI, false);
-        context.strokeStyle = '#ffff00';
+        context.strokeStyle = '#ffff00';    
+        context.moveTo(2+pos['x']-20,1+pos['y']);
+        context.lineTo(2+pos['x']-10,1+pos['y']);
+        context.moveTo(2+pos['x']+20,1+pos['y']);
+        context.lineTo(2+pos['x']+10,1+pos['y']);        
+        context.moveTo(2+pos['x'],1+pos['y']-20);
+        context.lineTo(2+pos['x'],1+pos['y']-10);
+        context.moveTo(2+pos['x'],1+pos['y']+20);
+        context.lineTo(2+pos['x'],1+pos['y']+10);        
+        
+        //rad = 25;
+        //if (position['label']=='') {rad = 3;}
+        //context.arc(2+pos['x'],1+pos['y'], rad, 0, 2 * Math.PI, false);
+        //context.strokeStyle = '#ffff00';
         context.font = "20px Arial";
         context.fillStyle = "Yellow";    
         context.fillText(position['meta']+position['label']+'('+position['confidence'].toFixed(2)+')', pos['x'],1+pos['y'])
         context.stroke(); 
-    
-    
     }
     if (position['source']=='btinference') 
     {
-        console.log(position);
+        
         context.arc(2+pos['x'],1+pos['y'], 1, 0, 2 * Math.PI, false);
         context.strokeStyle = '#ffffff';        
+        if (position['direction']=='f') {context.strokeStyle = '#ff4400';}
+        if (position['direction']=='b') {context.strokeStyle = '#0000ff';}
         context.stroke(); 
     
     

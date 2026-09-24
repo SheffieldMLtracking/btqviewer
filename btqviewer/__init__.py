@@ -1,6 +1,6 @@
 import os
 from glob import glob
-from btretrodetect import ColourRetrodetect
+from btretrodetect.colour_retrodetect import ColourRetrodetect
 import json
 from pathlib import Path
 import numpy as np

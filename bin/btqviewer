@@ -26,6 +26,7 @@ log.setLevel(logging.ERROR)
 from threading import Timer
 from importlib_resources import files
 
+
 maxsize = None
 
 
@@ -102,6 +103,20 @@ def getdatafilename(session,photo_set,box,camid,number,source):
     pathtodata = '/'.join(fnsplit[:-1])+'/'+source
     return pathtodata, pathtodata+'/'+fnsplit[-1][:-2]+'json'
     
+from flask import render_template, send_from_directory
+@app.route('/index.html')
+def indexhtml():
+   return render_template('index.html')
+@app.route('/label.js')
+def labeljs():
+   return render_template('label.js')
+@app.route('/style.css')
+def stylecss():
+   return send_from_directory("templates", "style.css")
+   #return render_template('style.css')
+@app.route('/jquery-3.3.1.min.js')
+def jqueryjs():
+   return render_template('jquery-3.3.1.min.js')
 
 @app.route('/')
 def hello_world():
